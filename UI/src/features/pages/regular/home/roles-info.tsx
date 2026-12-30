@@ -15,13 +15,13 @@ export const RolesInfo: FC<RolesInfoProps> = ({ isCompact = false }) => {
   const rolesData = [
     {
       name: "Guest",
-      permissions: ["read"],
-      description: "Readonly access is available for everyone",
+      permissions: ["read", "download"],
+      description: "Everyone can read the portal and download approved reports, without logging in",
     },
     {
       name: "User (logged in)",
       permissions: ["read", "download"],
-      description: "Authorized users can download reports in the PDF format",
+      description: "Logged-in users can also comment, rate, and keep bookmarks and private notes",
     },
     {
       name: "Contributor",
@@ -64,6 +64,7 @@ export const RolesInfo: FC<RolesInfoProps> = ({ isCompact = false }) => {
         boxShadow: "none",
         overflow: "hidden",
         width: "100%",
+        boxSizing: "border-box",
         maxWidth: 1200,
         mx: "auto",
       }}
@@ -72,6 +73,7 @@ export const RolesInfo: FC<RolesInfoProps> = ({ isCompact = false }) => {
       <Box
         sx={{
           width: "100%",
+          boxSizing: "border-box",
           px: { xs: 2, md: 5 },
           py: { xs: 3, md: 5 },
           display: "flex",
