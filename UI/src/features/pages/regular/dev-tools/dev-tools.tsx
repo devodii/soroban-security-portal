@@ -81,7 +81,6 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
 ];
 
 // Deep-link loaders: ?wasm=<https url> fetches the file, #wasm=<base64url> carries it in the link and never reaches a server.
-const MAX_UPLOAD = 5 * 1024 * 1024;
 
 type WasmLink = { url: string | null; encoded: string | null };
 
@@ -321,6 +320,7 @@ export const DevTools: FC = () => {
   };
 
   const startRun = () => {
+    abortRef.current?.abort();
     resetOutputs();
     setLoading(true);
     abortRef.current = new AbortController();
@@ -351,11 +351,6 @@ export const DevTools: FC = () => {
 
   const doUpload = async (f: File, version: string, signal = startRun(), link?: WasmLink) => {
     updateUrl({ mode: 'upload', version, ...(link?.url ? { wasm: link.url } : {}) }, link?.encoded ? `#wasm=${link.encoded}` : '');
-    if (f.size > MAX_UPLOAD) {
-      setError(`The file is ${(f.size / 1024 / 1024).toFixed(1)} MB, the upload limit is ${MAX_UPLOAD / 1024 / 1024} MB.`);
-      setLoading(false);
-      return;
-    }
     try {
       setResult(await disassembleUpload(f, version, specOnly, signal));
     } catch (e) {
@@ -434,7 +429,7 @@ export const DevTools: FC = () => {
     e.preventDefault();
     setDragOver(false);
     const f = e.dataTransfer.files?.[0];
-    if (f) {
+    if (f && !loading) {
       setFile(f);
       void doUpload(f, selectedVersion);
     }
