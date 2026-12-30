@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -33,7 +33,7 @@ vi.mock('../../../../../api/dev-tools/dev-tools-api', () => ({
 }));
 
 import { DevTools } from '../dev-tools';
-import { getVersions, getFixtures, disassembleAddress } from '../../../../../api/dev-tools/dev-tools-api';
+import { getVersions, getFixtures, disassembleAddress, disassembleUpload } from '../../../../../api/dev-tools/dev-tools-api';
 
 const ADDRESS = 'CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7';
 
@@ -148,6 +148,60 @@ describe('DevTools tabs', () => {
     await waitFor(() => expect(screen.queryByText(/Working…/)).not.toBeInTheDocument());
     expect(selectedTab()).toHaveTextContent('Samples');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  describe('wasm links', () => {
+    const WASM_URL = 'https://example.test/contract.wasm';
+    const RESULT = { is_soroban: true, engine_version: '0.3.0', engine: 'library', wasm_size: 10, elapsed_ms: 1, source: '', wat: '', wasm_hex: '' };
+
+    beforeEach(() => {
+      vi.mocked(disassembleUpload).mockResolvedValue(RESULT as never);
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Uint8Array([0, 97, 115, 109]))));
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['?wasm=', `?wasm=${encodeURIComponent(WASM_URL)}`],
+      ['#wasm=', '#wasm=AGFzbQ'],
+    ])('a %s link opens Upload WASM from the start and runs', async (_name, link) => {
+      renderAt(link.startsWith('#') ? `${link}` : link);
+      expect(selectedTab()).toHaveTextContent('Upload WASM');
+      expect(screen.queryByTitle('Stellar Security Portal IDE')).not.toBeInTheDocument();
+      await waitFor(() => expect(disassembleUpload).toHaveBeenCalledWith(expect.any(File), '0.3.0', false, expect.anything()));
+    });
+
+    it('a link does not run if the visitor switched tabs before metadata loaded', async () => {
+      let resolveVersions: (v: unknown) => void = () => {};
+      vi.mocked(getVersions).mockReturnValue(new Promise((r) => (resolveVersions = r)) as never);
+      renderAt(`?wasm=${encodeURIComponent(WASM_URL)}`);
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Samples' }));
+      resolveVersions({ available: ['0.3.0'], current: '0.3.0', compile_enabled: true });
+      await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('v0.3.0'));
+
+      expect(fetch).not.toHaveBeenCalled();
+      expect(disassembleUpload).not.toHaveBeenCalled();
+      expect(selectedTab()).toHaveTextContent('Samples');
+    });
+
+    it('refuses an http link', async () => {
+      renderAt('?wasm=http%3A%2F%2Fexample.test%2Fcontract.wasm');
+      expect(await screen.findByText(/must be an https address/)).toBeInTheDocument();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(disassembleUpload).not.toHaveBeenCalled();
+    });
+
+    it('Copy link keeps the wasm source', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.assign(navigator, { clipboard: { writeText } });
+      renderAt(`?wasm=${encodeURIComponent(WASM_URL)}`);
+      await waitFor(() => expect(disassembleUpload).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`wasm=${encodeURIComponent(WASM_URL)}`));
+    });
   });
 
   it('an unknown mode falls back to the IDE', () => {
