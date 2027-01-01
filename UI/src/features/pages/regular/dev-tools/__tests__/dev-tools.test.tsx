@@ -205,6 +205,25 @@ describe('DevTools tabs', () => {
       expect(screen.getByText(/mine\.wasm/)).toBeInTheDocument();
     });
 
+    it('keeps the Cancel button while the dropped file is still uploading', async () => {
+      vi.mocked(fetch).mockImplementation(
+        (_url, init) =>
+          new Promise((_, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+          ),
+      );
+      vi.mocked(disassembleUpload).mockReturnValue(new Promise(() => {}));
+      renderAt(`?wasm=${encodeURIComponent(WASM_URL)}`);
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+
+      const dropped = new File([new Uint8Array([0, 97, 115, 109])], 'mine.wasm', { type: 'application/wasm' });
+      fireEvent.drop(screen.getByText(/Drag & drop a .wasm file here/), { dataTransfer: { files: [dropped] } });
+      await waitFor(() => expect(disassembleUpload).toHaveBeenCalledTimes(1));
+
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    });
+
     it('refuses an http link', async () => {
       renderAt('?wasm=http%3A%2F%2Fexample.test%2Fcontract.wasm');
       expect(await screen.findByText(/must be an https address/)).toBeInTheDocument();
