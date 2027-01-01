@@ -187,6 +187,24 @@ describe('DevTools tabs', () => {
       expect(selectedTab()).toHaveTextContent('Samples');
     });
 
+    it('a file dropped during a slow link download replaces it', async () => {
+      vi.mocked(fetch).mockImplementation(
+        (_url, init) =>
+          new Promise((_, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+          ),
+      );
+      renderAt(`?wasm=${encodeURIComponent(WASM_URL)}`);
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+
+      const dropped = new File([new Uint8Array([0, 97, 115, 109])], 'mine.wasm', { type: 'application/wasm' });
+      fireEvent.drop(screen.getByText(/Drag & drop a .wasm file here/), { dataTransfer: { files: [dropped] } });
+
+      await waitFor(() => expect(disassembleUpload).toHaveBeenCalledWith(dropped, '0.3.0', false, expect.anything()));
+      expect(disassembleUpload).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/mine\.wasm/)).toBeInTheDocument();
+    });
+
     it('refuses an http link', async () => {
       renderAt('?wasm=http%3A%2F%2Fexample.test%2Fcontract.wasm');
       expect(await screen.findByText(/must be an https address/)).toBeInTheDocument();
