@@ -429,7 +429,7 @@ export const DevTools: FC = () => {
     e.preventDefault();
     setDragOver(false);
     const f = e.dataTransfer.files?.[0];
-    if (f && !loading) {
+    if (f) {
       setFile(f);
       void doUpload(f, selectedVersion);
     }
@@ -670,7 +670,10 @@ export const DevTools: FC = () => {
             <Typography sx={{ mt: 1 }}>Drag &amp; drop a .wasm file here, or</Typography>
             <Button variant="outlined" component="label" sx={{ mt: 1 }} startIcon={<UploadFileIcon />}>
               Choose .wasm file
-              <input hidden type="file" accept=".wasm,application/wasm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <input hidden type="file" accept=".wasm,application/wasm" onChange={(e) => {
+                cancel();
+                setFile(e.target.files?.[0] ?? null);
+              }} />
             </Button>
             {file && (
               <Box sx={{ mt: 2 }}>
