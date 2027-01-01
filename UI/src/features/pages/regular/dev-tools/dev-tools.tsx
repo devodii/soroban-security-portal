@@ -329,6 +329,10 @@ export const DevTools: FC = () => {
   const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
 
   const cancel = () => abortRef.current?.abort();
+  // An aborted run finishes after its replacement has started; only the current run may clear loading.
+  const endRun = (signal: AbortSignal) => {
+    if (abortRef.current?.signal === signal) setLoading(false);
+  };
 
   // ---- run actions (explicit args so deep-link can call before state settles) ----
   const doCompile = async (source: string, version: string) => {
@@ -345,7 +349,7 @@ export const DevTools: FC = () => {
     } catch (e) {
       if (!isAbort(e)) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      endRun(signal);
     }
   };
 
@@ -356,7 +360,7 @@ export const DevTools: FC = () => {
     } catch (e) {
       if (!isAbort(e)) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      endRun(signal);
     }
   };
 
@@ -368,7 +372,7 @@ export const DevTools: FC = () => {
       await doUpload(f, version, signal, { url, encoded });
     } catch (e) {
       if (!isAbort(e)) setError((e as Error).message);
-      setLoading(false);
+      endRun(signal);
     }
   };
 
@@ -381,7 +385,7 @@ export const DevTools: FC = () => {
     } catch (e) {
       if (!isAbort(e)) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      endRun(signal);
     }
   };
 
@@ -393,7 +397,7 @@ export const DevTools: FC = () => {
     } catch (e) {
       if (!isAbort(e)) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      endRun(signal);
     }
   };
 
